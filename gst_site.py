@@ -95,8 +95,10 @@ def bid():
 	return f"gst{_counter[0]:07d}"
 
 
-def el(tag, base=None, children=None, html=None, mobile=None, tablet=None, attrs=None, name=None, custom=None):
+def el(tag, base=None, children=None, html=None, mobile=None, tablet=None, attrs=None, name=None, custom=None, cls=None):
 	b = {"blockId": bid(), "element": tag, "baseStyles": base or {}}
+	if cls:
+		b["classes"] = cls.split()
 	if children:
 		b["children"] = children
 	if html is not None:
@@ -134,10 +136,10 @@ def wrap(children, gap=24, extra=None, mobile=None, tablet=None):
 	return el("div", s, children, mobile=mobile, tablet=tablet)
 
 
-def section(name, children, bg=BG, anchor=None, extra=None):
+def section(name, children, bg=BG, anchor=None, extra=None, cls=None):
 	s = {"display": "flex", "flexDirection": "column", "alignItems": "center", "width": "100%", "backgroundColor": bg, **pad(96, 24)}
 	s.update(extra or {})
-	return el("section", s, children, mobile=pad(60, 18), name=name, custom={"id": anchor} if anchor else None)
+	return el("section", s, children, mobile=pad(60, 18), name=name, custom={"id": anchor} if anchor else None, cls=cls)
 
 
 def icon_box(paths, size=52, radius=14, isize=24):
@@ -155,6 +157,7 @@ def icon_box(paths, size=52, radius=14, isize=24):
 			"color": ACCENT,
 		},
 		html=icon(paths, isize),
+		cls="gst-ibox",
 	)
 
 
@@ -207,6 +210,7 @@ def heading(eb, title, sub=None, align="center"):
 		"div",
 		flex("column", 14, alignItems="center" if align == "center" else "flex-start", textAlign=align),
 		kids,
+		cls="gst-reveal",
 	)
 
 
@@ -249,7 +253,8 @@ def btn(text, href, kind="primary", new_tab=False, icon_html=""):
 	attrs = {"href": href}
 	if new_tab:
 		attrs.update({"target": "_blank", "rel": "noopener"})
-	return el("a", base, html=f"{icon_html}{text}", attrs=attrs, mobile={"width": "100%"})
+	cls = "gst-btn gst-shine" if kind in ("primary", "whatsapp") else "gst-btn"
+	return el("a", base, html=f"{icon_html}{text}", attrs=attrs, mobile={"width": "100%"}, cls=cls)
 
 
 def grid(children, cols=3, gap=24, tablet_cols=2, mobile_cols=1):
@@ -347,7 +352,7 @@ def navbar():
 				{"display": "flex", "justifyContent": "space-between", "alignItems": "center", "width": "100%", "maxWidth": "1200px", "gap": "20px"},
 				[
 					logo(),
-					el("nav", flex("row", 30, alignItems="center"), [el("a", link, html=t, attrs={"href": h}) for t, h in links], tablet={"display": "none"}),
+					el("nav", flex("row", 30, alignItems="center"), [el("a", link, html=t, attrs={"href": h}, cls="gst-navlink") for t, h in links], tablet={"display": "none"}),
 					el(
 						"div",
 						flex("row", 10, alignItems="center"),
@@ -370,16 +375,93 @@ def navbar():
 									"paddingRight": "16px",
 									"hover:backgroundColor": ACCENT_H,
 								},
-								html=icon(I_PHONE, 16) + "Call now",
-								attrs={"href": f"tel:+91{PHONE_1[1]}"},
+								html=icon(I_PHONE, 16) + '<span class="gst-hide-sm">Call now</span>',
+								attrs={"href": f"tel:+91{PHONE_1[1]}", "aria-label": "Call now"},
+								mobile={"paddingLeft": "13px", "paddingRight": "13px"},
+								cls="gst-shine",
 							),
+							burger_button(),
 						],
 					),
 				],
-			)
+			),
+			mobile_menu(links),
 		],
 		mobile=pad(12, 16),
 		name="Navbar",
+		cls="gst-nav",
+	)
+
+
+def burger_button():
+	return el(
+		"button",
+		{
+			"display": "none",
+			"flexDirection": "column",
+			"alignItems": "center",
+			"justifyContent": "center",
+			"gap": "4px",
+			"width": "42px",
+			"height": "42px",
+			"borderRadius": "12px",
+			"border": f"1px solid {BORDER}",
+			"backgroundColor": SURFACE,
+			"color": TEXT,
+			"cursor": "pointer",
+			"padding": "0px",
+		},
+		html='<span class="gst-bl"></span><span class="gst-bl"></span><span class="gst-bl"></span>',
+		attrs={"type": "button", "aria-label": "Open menu", "aria-expanded": "false", "aria-controls": "gst-menu"},
+		custom={"id": "gst-menu-btn"},
+		tablet={"display": "flex"},
+		name="Menu Button",
+		cls="gst-burger",
+	)
+
+
+def mobile_menu(links):
+	item = {
+		"display": "flex",
+		"alignItems": "center",
+		"justifyContent": "space-between",
+		"fontSize": "17px",
+		"fontWeight": "600",
+		"color": TEXT,
+		"textDecoration": "none",
+		"borderRadius": "12px",
+		**pad(14, 14),
+		"hover:backgroundColor": ACCENT_SOFT,
+		"hover:color": ACCENT,
+	}
+	return el(
+		"div",
+		{
+			"position": "absolute",
+			"top": "100%",
+			"left": "0px",
+			"right": "0px",
+			"flexDirection": "column",
+			"gap": "2px",
+			"backgroundColor": SURFACE,
+			"borderBottom": f"1px solid {BORDER}",
+			"boxShadow": f"0 24px 40px {SHADOW}",
+			"paddingTop": "10px",
+			"paddingBottom": "18px",
+			"paddingLeft": "18px",
+			"paddingRight": "18px",
+		},
+		[el("a", item, html=t + icon(I_ARROW, 18), attrs={"href": h}) for t, h in links]
+		+ [
+			el(
+				"div",
+				flex("row", 10, marginTop="10px"),
+				[btn("WhatsApp", WA_LINK, "whatsapp", True, WA_SVG), btn("Call now", f"tel:+91{PHONE_1[1]}", "primary", icon_html=icon(I_PHONE, 18))],
+				mobile={"flexDirection": "column"},
+			)
+		],
+		custom={"id": "gst-menu"},
+		name="Mobile Menu",
 	)
 
 
@@ -404,7 +486,8 @@ def hero():
 	left = el(
 		"div",
 		flex("column", 26, flex="1.05 1 0%", minWidth="0px"),
-		[
+		cls="gst-hero-left",
+		children=[
 			el("span", pill, html=icon(I_SHIELD, 16) + "Authorised dealer · Mansarovar, Jaipur"),
 			el(
 				"h1",
@@ -420,10 +503,10 @@ def hero():
 				html=(
 					'Strong steel.<br>'
 					'Solid cement.<br>'
-					'<span style="background:linear-gradient(90deg,#c4762c 0%,#e9a54f 55%,#f3c77a 100%);'
+					'<span class="gst-grad" style="background:linear-gradient(90deg,#c4762c 0%,#e9a54f 30%,#f3c77a 50%,#e9a54f 70%,#c4762c 100%);background-size:200% auto;'
 					'-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;'
 					'display:inline-block;padding-bottom:6px;position:relative">Honest rates.'
-					'<svg viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true" '
+					'<svg class="gst-draw" viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true" '
 					'style="position:absolute;left:0;bottom:-6px;width:100%;height:14px">'
 					'<path d="M3 10 C 80 2, 200 2, 297 8" stroke="#e39b4f" stroke-width="5" fill="none" stroke-linecap="round"/></svg>'
 					'</span>'
@@ -432,7 +515,7 @@ def hero():
 				mobile={"fontSize": "36px"},
 			),
 			para(
-				"Ganpati Steel Traders supplies Jindal Panther, Tata Tiscon, JSW, Rathi and Bandhan TMX steel along with "
+				"Ganpati Steel Traders supplies Jindal Panther, Tata Tiscon, JSW and Rathi steel along with "
 				"JK Super, UltraTech and Ambuja cement to builders, contractors and home owners across Jaipur.",
 				MUTED,
 				18.5,
@@ -475,9 +558,11 @@ def hero():
 						"img",
 						{"width": "100%", "maxWidth": "520px", "height": "auto", "filter": "drop-shadow(0 28px 36px rgba(0,0,0,.5))"},
 						attrs={"src": "/files/gst-tmt-bars.svg", "alt": "TMT steel bars"},
+						cls="gst-float",
 					)
 				],
 				mobile={"minHeight": "280px"},
+				cls="gst-panel",
 			),
 			# floating rate badge
 			el(
@@ -503,9 +588,37 @@ def hero():
 				attrs={"href": WA_LINK, "target": "_blank", "rel": "noopener"},
 				tablet={"right": "16px"},
 				mobile={"display": "none"},
+				cls="gst-bob",
+			),
+			# floating brands badge
+			el(
+				"a",
+				{
+					"position": "absolute",
+					"left": "-22px",
+					"bottom": "34px",
+					"display": "flex",
+					"alignItems": "center",
+					"gap": "12px",
+					"textDecoration": "none",
+					"backgroundColor": SURFACE,
+					"border": f"1px solid {BORDER}",
+					"borderRadius": "14px",
+					"boxShadow": f"0 16px 36px {SHADOW}",
+					**pad(12, 16),
+					"hover:borderColor": ACCENT,
+				},
+				html=f'<span style="display:inline-flex;width:34px;height:34px;border-radius:10px;align-items:center;justify-content:center;background:var(--gst-accent-soft);color:var(--gst-accent)">{icon(I_SHIELD, 18)}</span>'
+				f'<span style="display:flex;flex-direction:column;line-height:1.25"><b style="font-size:14px;color:var(--gst-text)">8 trusted brands</b>'
+				f'<span style="font-size:12.5px;color:var(--gst-muted)">Genuine TMT &amp; cement</span></span>',
+				attrs={"href": "#brands"},
+				tablet={"left": "16px"},
+				mobile={"display": "none"},
+				cls="gst-bob2",
 			),
 		],
 		mobile={"flexDirection": "column"},
+		cls="gst-hero-visual",
 	)
 	return el(
 		"section",
@@ -515,41 +628,58 @@ def hero():
 			"width": "100%",
 			"backgroundColor": BG,
 			"backgroundImage": "radial-gradient(circle at 0% 0%, var(--gst-accent-soft), transparent 40%)",
+			"position": "relative",
+			"overflow": "hidden",
 			"paddingTop": "72px",
 			"paddingBottom": "110px",
 			"paddingLeft": "24px",
 			"paddingRight": "24px",
 		},
 		[
+			el("div", {}, cls="gst-blob gst-blob-a"),
+			el("div", {}, cls="gst-blob gst-blob-b"),
 			el(
 				"div",
-				{"display": "flex", "alignItems": "center", "gap": "64px", "width": "100%", "maxWidth": "1200px"},
+				{"display": "flex", "alignItems": "center", "gap": "64px", "width": "100%", "maxWidth": "1200px", "position": "relative", "zIndex": "1"},
 				[left, visual],
 				tablet={"flexDirection": "column", "alignItems": "stretch", "gap": "48px"},
-			)
+			),
 		],
 		mobile={"paddingTop": "40px", "paddingBottom": "56px", "paddingLeft": "18px", "paddingRight": "18px"},
 		name="Hero",
+		cls="gst-hero",
 	)
 
 
 def brand_strip():
-	names = ["Jindal Panther", "Tata Tiscon", "JSW Neosteel", "Rathi", "Bandhan TMX", "JK Super", "UltraTech", "Ambuja"]
+	names = ["Jindal Panther", "Jindal TMT", "Tata Tiscon", "JSW Neosteel", "Rathi Shaktiman", "JK Super", "UltraTech", "Ambuja"]
+	one = "".join(f"<span>{n}</span>" for n in names)
+	# two identical copies so the loop is seamless; the copy is hidden from screen readers
+	track = f'<div class="gst-track-set">{one}</div><div class="gst-track-set" aria-hidden="true">{one}</div>'
 	return el(
 		"div",
 		{"display": "flex", "justifyContent": "center", "width": "100%", "backgroundColor": SURFACE, "borderTop": f"1px solid {BORDER}", "borderBottom": f"1px solid {BORDER}", **pad(26, 24)},
 		[
 			el(
 				"div",
-				{"display": "flex", "alignItems": "center", "justifyContent": "space-between", "flexWrap": "wrap", "gap": "18px 34px", "width": "100%", "maxWidth": "1200px"},
-				[el("span", {"fontSize": "13px", "fontWeight": "600", "color": MUTED, "textTransform": "uppercase", "letterSpacing": "0.1em"}, html="We deal in")]
-				+ [
-					el("span", {"fontFamily": HEAD_FONT, "fontSize": "18px", "fontWeight": "700", "color": TEXT, "opacity": "0.75"}, html=n)
-					for n in names
+				{"display": "flex", "alignItems": "center", "gap": "28px", "width": "100%", "maxWidth": "1200px"},
+				[
+					el(
+						"span",
+						{"flexShrink": "0", "fontSize": "13px", "fontWeight": "600", "color": MUTED, "textTransform": "uppercase", "letterSpacing": "0.1em", "whiteSpace": "nowrap"},
+						html="We deal in",
+						mobile={"display": "none"},
+					),
+					el(
+						"div",
+						{"flex": "1 1 0%", "minWidth": "0px"},
+						[el("div", {}, html=track, cls="gst-track")],
+						cls="gst-marquee",
+					),
 				],
-				tablet={"justifyContent": "center"},
 			)
 		],
+		mobile={"paddingTop": "20px", "paddingBottom": "20px", "paddingLeft": "0px", "paddingRight": "0px"},
 		name="Brand Strip",
 	)
 
@@ -563,6 +693,7 @@ def chips(items):
 				"span",
 				{"fontSize": "13.5px", "fontWeight": "600", "color": TEXT, "backgroundColor": ALT, "border": f"1px solid {BORDER}", "borderRadius": "8px", **pad(6, 12)},
 				html=t,
+				cls="gst-chip",
 			)
 			for t in items
 		],
@@ -594,6 +725,7 @@ def product_card(paths, title, body, chip_title, chip_items, bullets):
 			chips(chip_items),
 		],
 		mobile=pad(26, 22),
+		cls="gst-card gst-spot gst-reveal",
 	)
 
 
@@ -626,10 +758,11 @@ def products():
 				],
 				mobile={"flexDirection": "column", "alignItems": "flex-start"},
 			),
-			btn("Request a quote", WA_LINK, "primary", True, icon(I_ARROW, 18)),
+			btn("Request a quote", WA_LINK, "primary", True, icon(I_ARROW, 18, cls="gst-arr")),
 		],
 		tablet={"flexDirection": "column", "alignItems": "flex-start"},
 		mobile=pad(24, 22),
+		cls="gst-card gst-spot gst-reveal",
 	)
 	return section(
 		"Products",
@@ -674,22 +807,52 @@ def products():
 BRAND_LOGOS = {
 	# name: (file in assets/brands, logo panel background)
 	"Jindal Panther": ("jindal-panther.png", "#ffffff"),
-	"Jindal TMT": ("jindal-steel.svg", "#ffffff"),
+	"Jindal TMT": ("jindal-tmt.png", "#ffffff"),
 	"Tata Tiscon": ("tata-tiscon.png", "#ffffff"),
 	"JSW Neosteel": ("jsw.svg", "#ffffff"),
 	"Rathi": ("rathi.png", "#ffffff"),
-	"Bandhan TMX": ("bandhan-tmx.png", "#ffffff"),
 	"JK Super": ("jk-cement.png", "#ffffff"),
 	"UltraTech": ("ultratech.png", "#ffffff"),
 	"Ambuja": ("ambuja.png", "#ffffff"),
 }
 
 
+TMT_BRANDS = ["Jindal Panther", "Jindal TMT", "Tata Tiscon", "JSW Neosteel", "Rathi"]  # brands with a price popup
+
+
+def price_button(name, file):
+	return el(
+		"button",
+		{
+			"display": "flex",
+			"alignItems": "center",
+			"justifyContent": "space-between",
+			"gap": "10px",
+			"width": "100%",
+			"border": "0px",
+			"borderTop": f"1px solid {BORDER}",
+			"backgroundColor": "transparent",
+			"color": ACCENT,
+			"fontFamily": "inherit",
+			"fontSize": "14px",
+			"fontWeight": "600",
+			"cursor": "pointer",
+			"textAlign": "left",
+			**pad(13, 18),
+			"hover:backgroundColor": ACCENT_SOFT,
+		},
+		html=f'<span style="display:inline-flex;align-items:center;gap:8px">{icon(I_TAG, 16)}View this month\'s prices</span>' + icon(I_ARROW, 16, cls="gst-arr"),
+		attrs={"type": "button", "data-brand": name, "data-logo": f"/files/gst-brands/{file}", "aria-haspopup": "dialog"},
+		cls="gst-btn gst-price-btn",
+	)
+
+
 def brand_tile(name, sub):
 	file, panel_bg = BRAND_LOGOS[name]
+	priced = name in TMT_BRANDS
 	return el(
 		"div",
-		card_style({"display": "flex", "flexDirection": "column", "overflow": "hidden", "hover:borderColor": ACCENT}),
+		card_style({"display": "flex", "flexDirection": "column", "overflow": "hidden", "hover:borderColor": ACCENT, "flex": "0 1 calc((100% - 32px) / 3)", "minWidth": "0px"}),
 		[
 			# logo panel stays light in both themes so brand colours read correctly
 			el(
@@ -720,7 +883,11 @@ def brand_tile(name, sub):
 					el("span", {"fontSize": "12.5px", "color": MUTED, "textAlign": "right"}, html=sub),
 				],
 			),
-		],
+		]
+		+ ([price_button(name, file)] if priced else []),
+		tablet={"flex": "0 1 calc((100% - 16px) / 2)"},
+		mobile={"flex": "0 1 100%"},
+		cls="gst-card gst-brand gst-reveal" + (" gst-priced" if priced else ""),
 	)
 
 
@@ -738,7 +905,7 @@ def brand_group(title, paths, tiles, cols):
 					el("div", {"flex": "1", "height": "1px", "backgroundColor": BORDER}),
 				],
 			),
-			grid(tiles, cols, 16, 2, 1),
+			el("div", {"display": "flex", "flexWrap": "wrap", "justifyContent": "center", "gap": "16px", "width": "100%"}, tiles),
 		],
 	)
 
@@ -749,17 +916,16 @@ def brands():
 		[
 			wrap(
 				[
-					heading("Authorised dealer", "Brands we deal in", "Only genuine material, sourced through authorised channels."),
+					heading("Authorised dealer", "Brands we deal in", "Only genuine material, sourced through authorised channels. Tap a TMT brand to see this month's company rates for your state and city."),
 					brand_group(
 						"TMT Bars",
 						I_REBAR,
 						[
 							brand_tile("Jindal Panther", "TMT rebars"),
-							brand_tile("Jindal TMT", "TMT rebars"),
+							brand_tile("Jindal TMT", "TMT 550 HD"),
 							brand_tile("Tata Tiscon", "Joy of building"),
 							brand_tile("JSW Neosteel", "TMT rebars"),
 							brand_tile("Rathi", "Shaktiman TMT"),
-							brand_tile("Bandhan TMX", "TMX bars"),
 						],
 						3,
 					),
@@ -811,6 +977,7 @@ def how_to_order():
 					el("h3", {"fontFamily": HEAD_FONT, "fontSize": "20px", "fontWeight": "700", "color": TEXT, "margin": "0px"}, html=t),
 					para(b, MUTED, 15.5),
 				],
+				cls="gst-card gst-spot gst-reveal gst-step",
 			)
 		)
 	return section(
@@ -830,8 +997,9 @@ def why_us():
 	tiles = [
 		el(
 			"div",
-			flex("column", 14),
+			card_style({"display": "flex", "flexDirection": "column", "gap": "14px", **pad(26, 24)}),
 			[icon_box(p), el("h3", {"fontFamily": HEAD_FONT, "fontSize": "19px", "fontWeight": "700", "color": TEXT, "margin": "0px"}, html=t), para(b, MUTED, 15.5)],
+			cls="gst-card gst-spot gst-reveal",
 		)
 		for p, t, b in items
 	]
@@ -846,14 +1014,14 @@ def why_us():
 						[
 							el(
 								"div",
-								flex("column", 20, flex="0.8 1 0%", minWidth="0px"),
+								flex("column", 20, flex="0.8 1 0%", minWidth="0px", position="sticky", top="110px"),
 								[
 									heading("Why choose us", "Why builders in Jaipur buy from Ganpati Steel", align="left"),
-									para("We keep it simple: genuine brands, honest rates and material ready when your site needs it."),
-									el("div", {"alignSelf": "flex-start"}, [btn("Talk to us", f"tel:+91{PHONE_1[1]}", "outline", icon_html=icon(I_PHONE, 18))]),
+									el("div", {}, [para("We keep it simple: genuine brands, honest rates and material ready when your site needs it.")], cls="gst-reveal"),
+									el("div", {"alignSelf": "flex-start"}, [btn("Talk to us", f"tel:+91{PHONE_1[1]}", "outline", icon_html=icon(I_PHONE, 18))], cls="gst-reveal"),
 								],
 							),
-							el("div", {"flex": "1.2 1 0%", "minWidth": "0px"}, [grid(tiles, 2, 36, 2)]),
+							el("div", {"flex": "1.2 1 0%", "minWidth": "0px"}, [grid(tiles, 2, 20, 2)]),
 						],
 						tablet={"flexDirection": "column", "gap": "40px"},
 					)
@@ -902,6 +1070,7 @@ def cta_band():
 				],
 				tablet={"flexDirection": "column", "alignItems": "flex-start"},
 				mobile=pad(36, 24),
+				cls="gst-cta gst-reveal",
 			)
 		],
 		mobile={"paddingTop": "60px", "paddingLeft": "18px", "paddingRight": "18px"},
@@ -965,6 +1134,7 @@ def person_card(name, number):
 				attrs={"href": f"tel:+91{number}"},
 			),
 		],
+		cls="gst-card gst-reveal",
 	)
 
 
@@ -972,7 +1142,8 @@ def info_row(paths, label, value_html):
 	return el(
 		"div",
 		flex("row", 14, alignItems="flex-start"),
-		[
+		cls="gst-reveal",
+		children=[
 			icon_box(paths, 44, 12, 20),
 			el(
 				"div",
@@ -1014,6 +1185,7 @@ def contact():
 			)
 		],
 		mobile={"minHeight": "320px"},
+		cls="gst-reveal",
 	)
 	return section(
 		"Contact",
@@ -1051,10 +1223,12 @@ def footer():
 				"border": f"1px solid {LINE}",
 				"borderRadius": "18px",
 				**pad(24, 24),
-				"transition": "border-color .2s ease",
+				"transition": "border-color .2s ease, transform .25s ease",
 				"hover:borderColor": ACCENT,
+				"hover:transform": "translateY(-3px)",
 			},
-			[
+			cls="gst-card gst-reveal",
+			children=[
 				el(
 					"div",
 					flex("row", 12, alignItems="center"),
@@ -1084,8 +1258,9 @@ def footer():
 						"textDecoration": "none",
 						"hover:color": ACCENT_H,
 					},
-					html=action_text + icon(I_ARROW, 16),
+					html=action_text + icon(I_ARROW, 16, cls="gst-arr"),
 					attrs=attrs,
+					cls="gst-btn",
 				),
 			],
 		)
@@ -1177,7 +1352,7 @@ def footer():
 		[
 			about,
 			link_col("Quick links", [("Products", "#products"), ("Brands", "#brands"), ("How to order", "#order"), ("Why choose us", "#why-us"), ("Contact", "#contact")]),
-			link_col("TMT bars", [(n, "#brands") for n in ["Jindal Panther", "Jindal TMT", "Tata Tiscon", "JSW Neosteel", "Rathi Shaktiman", "Bandhan TMX"]]),
+			link_col("TMT bars", [(n, "#brands") for n in ["Jindal Panther", "Jindal TMT", "Tata Tiscon", "JSW Neosteel", "Rathi Shaktiman"]]),
 			link_col("Cement", [(n, "#brands") for n in ["JK Super", "UltraTech", "Ambuja"]] + [("OPC 43 · OPC 53 · PPC", None)]),
 		],
 		tablet={"gridTemplateColumns": "repeat(2, minmax(0, 1fr))"},
@@ -1234,7 +1409,7 @@ def footer():
 				36,
 			)
 		],
-		mobile={"marginTop": "60px", "paddingTop": "48px", "paddingLeft": "18px", "paddingRight": "18px"},
+		mobile={"marginTop": "60px", "paddingTop": "48px", "paddingBottom": "110px", "paddingLeft": "18px", "paddingRight": "18px"},
 		name="Footer",
 	)
 
@@ -1259,9 +1434,82 @@ def whatsapp_fab():
 			"transition": "transform .2s ease",
 			"hover:transform": "scale(1.07)",
 		},
-		html=WA_SVG.replace('width="20" height="20"', 'width="28" height="28"'),
+		html=WA_SVG.replace('width="20" height="20"', 'width="28" height="28"') + '<span class="gst-tip">Chat with us</span>',
 		attrs={"href": WA_LINK, "target": "_blank", "rel": "noopener", "aria-label": "Chat on WhatsApp"},
+		mobile={"display": "none"},
 		name="WhatsApp Button",
+		cls="gst-fab",
+	)
+
+
+def back_to_top():
+	return el(
+		"a",
+		{
+			"position": "fixed",
+			"right": "30px",
+			"bottom": "96px",
+			"zIndex": "59",
+			"display": "flex",
+			"alignItems": "center",
+			"justifyContent": "center",
+			"width": "42px",
+			"height": "42px",
+			"borderRadius": "999px",
+			"backgroundColor": SURFACE,
+			"border": f"1px solid {BORDER}",
+			"color": TEXT,
+			"boxShadow": f"0 10px 24px {SHADOW}",
+			"hover:color": ACCENT,
+			"hover:borderColor": ACCENT,
+		},
+		html=icon('<path d="M12 19V5M5 12l7-7 7 7"/>', 18),
+		attrs={"href": "#top", "aria-label": "Back to top"},
+		custom={"id": "gst-totop"},
+		mobile={"right": "16px", "bottom": "88px"},
+		name="Back To Top",
+	)
+
+
+def mobile_action_bar():
+	act = {
+		"display": "flex",
+		"alignItems": "center",
+		"justifyContent": "center",
+		"gap": "8px",
+		"flex": "1 1 0%",
+		"height": "48px",
+		"borderRadius": "12px",
+		"fontWeight": "700",
+		"fontSize": "15px",
+		"textDecoration": "none",
+	}
+	return el(
+		"div",
+		{
+			"display": "none",
+			"position": "fixed",
+			"left": "0px",
+			"right": "0px",
+			"bottom": "0px",
+			"zIndex": "60",
+			"gap": "10px",
+			"backgroundColor": NAV,
+			"backdropFilter": "saturate(180%) blur(14px)",
+			"borderTop": f"1px solid {BORDER}",
+			"boxShadow": f"0 -10px 30px {SHADOW}",
+			"paddingTop": "10px",
+			"paddingBottom": "calc(10px + env(safe-area-inset-bottom))",
+			"paddingLeft": "12px",
+			"paddingRight": "12px",
+		},
+		[
+			el("a", {**act, "backgroundColor": ACCENT, "color": ON_ACCENT}, html=icon(I_PHONE, 18) + "Call now", attrs={"href": f"tel:+91{PHONE_1[1]}"}, cls="gst-shine"),
+			el("a", {**act, "backgroundColor": "#25d366", "color": "#ffffff"}, html=WA_SVG + "WhatsApp", attrs={"href": WA_LINK, "target": "_blank", "rel": "noopener"}, cls="gst-shine"),
+		],
+		mobile={"display": "flex"},
+		name="Mobile Action Bar",
+		cls="gst-mbar",
 	)
 
 
@@ -1274,27 +1522,310 @@ def build_blocks():
 		"draggable": False,
 		"baseStyles": {"display": "flex", "flexDirection": "column", "alignItems": "center", "fontFamily": BODY_FONT, "backgroundColor": BG, "color": TEXT},
 		"customAttributes": {"id": "top"},
-		"children": [navbar(), hero(), brand_strip(), products(), brands(), how_to_order(), why_us(), cta_band(), contact(), footer(), whatsapp_fab()],
+		"children": [navbar(), hero(), brand_strip(), products(), brands(), how_to_order(), why_us(), cta_band(), contact(), footer(), whatsapp_fab(), back_to_top(), mobile_action_bar()],
 	}
 	return [root]
 
 
 # Runs in <head> before paint: pick saved theme, else the system one (no flash).
-HEAD_HTML = """<script>(function(){try{var t=localStorage.getItem('gst-theme');if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}document.documentElement.setAttribute('data-theme',t)}catch(e){}})();</script>
+# "gst-js" marks that scripts run, so scroll-reveal content is only hidden when it can be revealed.
+HEAD_HTML = """<script>(function(){var r=document.documentElement;r.classList.add('gst-js');try{var t=localStorage.getItem('gst-theme');if(t!=='light'&&t!=='dark'){t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}r.setAttribute('data-theme',t)}catch(e){}})();</script>
 <style>
 html{scroll-behavior:smooth;scroll-padding-top:80px}
-html,body{background:var(--gst-bg)!important;color:var(--gst-text)}
+html,body{background:var(--gst-bg)!important;color:var(--gst-text);overflow-x:hidden}
 body,body *{transition:background-color .25s ease,border-color .25s ease,color .2s ease}
+::selection{background:var(--gst-accent);color:var(--gst-on-accent)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--gst-accent);outline-offset:3px}
 .gst-ico-sun{display:none}
 :root[data-theme="dark"] .gst-ico-sun{display:block}
 :root[data-theme="dark"] .gst-ico-moon{display:none}
-#gst-theme-toggle svg{pointer-events:none}
+#gst-theme-toggle svg{pointer-events:none;transition:transform .5s cubic-bezier(.3,1.5,.5,1)}
+#gst-theme-toggle:hover svg{transform:rotate(25deg)}
+
+/* keyframes */
+@keyframes gst-up{from{opacity:0;translate:0 28px}to{opacity:1;translate:0 0}}
+@keyframes gst-zoom{from{opacity:0;scale:.94}to{opacity:1;scale:1}}
+@keyframes gst-draw{to{stroke-dashoffset:0}}
+@keyframes gst-shimmer{to{background-position:-200% center}}
+@keyframes gst-float{0%,100%{translate:0 0;rotate:0deg}50%{translate:0 -14px;rotate:-1.5deg}}
+@keyframes gst-bob{0%,100%{translate:0 0}50%{translate:0 -9px}}
+@keyframes gst-drift{to{transform:translate(70px,40px) scale(1.12)}}
+@keyframes gst-sweep{0%{left:-60%}40%,100%{left:140%}}
+@keyframes gst-marquee{to{transform:translateX(-50%)}}
+@keyframes gst-ping{0%{transform:scale(1);opacity:.5}100%{transform:scale(1.75);opacity:0}}
+@keyframes gst-bar-in{from{transform:translateY(110%)}to{transform:none}}
+
+/* scroll progress */
+#gst-progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:100;background:linear-gradient(90deg,#c4762c,#f3c77a);transform-origin:0 50%;transform:scaleX(0);pointer-events:none}
+
+/* navbar */
+.gst-nav{transition:box-shadow .3s ease,background-color .25s ease}
+.gst-nav.is-scrolled{box-shadow:0 10px 30px var(--gst-shadow)}
+.gst-navlink{position:relative}
+.gst-navlink::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:2px;border-radius:2px;background:var(--gst-accent);transform:scaleX(0);transform-origin:left;transition:transform .35s cubic-bezier(.2,.7,.2,1)}
+.gst-navlink:hover::after,.gst-navlink.is-active::after{transform:scaleX(1)}
+.gst-navlink.is-active{color:var(--gst-text)!important}
+.gst-bl{display:block;width:18px;height:2px;border-radius:2px;background:currentColor;transition:transform .3s ease,opacity .2s ease}
+#gst-menu-btn[aria-expanded="true"] .gst-bl:nth-child(1){transform:translateY(6px) rotate(45deg)}
+#gst-menu-btn[aria-expanded="true"] .gst-bl:nth-child(2){opacity:0}
+#gst-menu-btn[aria-expanded="true"] .gst-bl:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
+#gst-menu{display:none}
+@media (max-width:1023px){
+#gst-menu{display:flex;visibility:hidden;opacity:0;transform:translateY(-12px);pointer-events:none;transition:opacity .25s ease,transform .35s cubic-bezier(.2,.7,.2,1),visibility 0s linear .35s}
+#gst-menu.is-open{visibility:visible;opacity:1;transform:none;pointer-events:auto;transition:opacity .25s ease,transform .35s cubic-bezier(.2,.7,.2,1)}
+}
+@media (max-width:576px){.gst-hide-sm{display:none}}
+
+/* hero */
+.gst-hero::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.55;background-image:linear-gradient(var(--gst-border) 1px,transparent 1px),linear-gradient(90deg,var(--gst-border) 1px,transparent 1px);background-size:56px 56px;-webkit-mask-image:radial-gradient(ellipse at 25% 30%,#000 0%,transparent 62%);mask-image:radial-gradient(ellipse at 25% 30%,#000 0%,transparent 62%)}
+.gst-blob{position:absolute;border-radius:50%;filter:blur(70px);pointer-events:none;z-index:0}
+.gst-blob-a{width:440px;height:440px;top:-140px;left:-140px;background:rgba(227,155,79,.22);animation:gst-drift 14s ease-in-out infinite alternate}
+.gst-blob-b{width:380px;height:380px;bottom:-170px;right:6%;background:rgba(227,155,79,.16);animation:gst-drift 18s ease-in-out infinite alternate-reverse}
+.gst-js .gst-hero-left>*{animation:gst-up .9s cubic-bezier(.2,.7,.2,1) both}
+.gst-hero-left>*:nth-child(2){animation-delay:.1s}
+.gst-hero-left>*:nth-child(3){animation-delay:.2s}
+.gst-hero-left>*:nth-child(4){animation-delay:.3s}
+.gst-hero-left>*:nth-child(5){animation-delay:.4s}
+.gst-js .gst-hero-visual{animation:gst-zoom 1.1s cubic-bezier(.2,.7,.2,1) .2s both}
+.gst-grad{animation:gst-shimmer 7s linear infinite}
+.gst-draw path{stroke-dasharray:320;stroke-dashoffset:320;animation:gst-draw 1.1s cubic-bezier(.6,0,.3,1) 1s forwards}
+.gst-float{animation:gst-float 6s ease-in-out infinite}
+.gst-bob{animation:gst-bob 4.5s ease-in-out infinite}
+.gst-bob2{animation:gst-bob 5.5s ease-in-out 1.2s infinite}
+.gst-panel{position:relative}
+.gst-panel::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;pointer-events:none;background:linear-gradient(105deg,transparent,rgba(255,255,255,.09),transparent);transform:skewX(-14deg);animation:gst-sweep 7s ease-in-out 1.6s infinite}
+
+/* brand marquee */
+.gst-marquee{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent)}
+.gst-track{display:flex;width:max-content;animation:gst-marquee 34s linear infinite}
+.gst-marquee:hover .gst-track{animation-play-state:paused}
+.gst-track-set{display:flex}
+.gst-track span{display:inline-flex;align-items:center;gap:42px;padding-right:42px;white-space:nowrap;font-family:'Plus Jakarta Sans',sans-serif;font-size:18px;font-weight:700;color:var(--gst-text);opacity:.72;transition:opacity .2s,color .2s}
+.gst-track span:hover{opacity:1;color:var(--gst-accent)}
+.gst-track span::after{content:"";width:7px;height:7px;border-radius:1px;background:var(--gst-accent);opacity:.55;transform:rotate(45deg)}
+
+/* scroll reveal */
+.gst-js .gst-reveal{opacity:0}
+.gst-js .gst-reveal.is-in{animation:gst-up .8s cubic-bezier(.2,.7,.2,1) both;animation-delay:var(--rd,0s)}
+
+/* cards */
+.gst-spot:hover{background-image:radial-gradient(420px circle at var(--mx,50%) var(--my,50%),var(--gst-accent-soft),transparent 55%)}
+.gst-ibox{transition:transform .45s cubic-bezier(.3,1.6,.5,1),background-color .25s ease,color .25s ease}
+.gst-card:hover .gst-ibox{transform:rotate(-8deg) scale(1.08);background-color:var(--gst-accent)!important;color:var(--gst-on-accent)!important}
+.gst-brand img{transition:transform .45s cubic-bezier(.2,.7,.2,1)}
+.gst-brand:hover img{transform:scale(1.08)}
+.gst-chip{transition:border-color .2s,color .2s,translate .2s}
+.gst-chip:hover{border-color:var(--gst-accent)!important;color:var(--gst-accent)!important;translate:0 -2px}
+.gst-step:hover span:first-child{opacity:.22!important}
+
+/* buttons */
+.gst-shine{position:relative;overflow:hidden;isolation:isolate}
+.gst-shine::after{content:"";position:absolute;top:0;left:-80%;width:50%;height:100%;z-index:-1;pointer-events:none;background:linear-gradient(120deg,transparent,rgba(255,255,255,.38),transparent);transform:skewX(-20deg);transition:left .7s ease}
+.gst-shine:hover::after{left:130%}
+.gst-arr{transition:transform .25s ease}
+.gst-btn:hover .gst-arr,.gst-card:hover .gst-btn .gst-arr{transform:translateX(4px)}
+
+/* CTA */
+.gst-cta{position:relative;overflow:hidden;isolation:isolate}
+.gst-cta::before{content:"";position:absolute;z-index:-1;width:560px;height:560px;right:-180px;top:-280px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(227,155,79,.38),transparent 62%);animation:gst-drift 12s ease-in-out infinite alternate}
+
+/* floating actions */
+.gst-fab{isolation:isolate}
+.gst-fab::before,.gst-fab::after{content:"";position:absolute;inset:0;border-radius:50%;background:#25d366;z-index:-1;animation:gst-ping 2.8s cubic-bezier(0,0,.2,1) infinite}
+.gst-fab::after{animation-delay:1.4s}
+.gst-tip{position:absolute;right:72px;top:50%;translate:8px -50%;white-space:nowrap;background:var(--gst-surface);color:var(--gst-text);border:1px solid var(--gst-border);font-size:13.5px;font-weight:600;padding:8px 12px;border-radius:10px;box-shadow:0 10px 24px var(--gst-shadow);opacity:0;pointer-events:none;transition:opacity .2s,translate .25s}
+.gst-fab:hover .gst-tip{opacity:1;translate:0 -50%}
+#gst-totop{opacity:0;visibility:hidden;translate:0 14px;transition:opacity .3s,translate .3s,visibility 0s linear .3s,color .2s,border-color .2s}
+#gst-totop.is-shown{opacity:1;visibility:visible;translate:0 0;transition:opacity .3s,translate .3s,color .2s,border-color .2s}
+.gst-mbar{animation:gst-bar-in .6s cubic-bezier(.2,.7,.2,1) .6s both}
+
+/* TMT price popup */
+.gst-priced{cursor:pointer}
+.gst-dlg [hidden]{display:none!important}
+html:has(.gst-dlg[open]){overflow:hidden}
+@keyframes gst-dlg-in{from{opacity:0;translate:0 24px;scale:.97}to{opacity:1;translate:0 0;scale:1}}
+@keyframes gst-dlg-out{to{opacity:0;translate:0 16px;scale:.98}}
+@keyframes gst-fade{from{opacity:0}to{opacity:1}}
+@keyframes gst-skel{to{background-position:-200% 0}}
+.gst-dlg{width:min(640px,calc(100% - 32px));max-height:min(88vh,820px);padding:0;border:1px solid var(--gst-border);border-radius:24px;background:var(--gst-surface);color:var(--gst-text);box-shadow:0 40px 80px rgba(0,0,0,.35);overflow:hidden;font-family:Inter,sans-serif}
+.gst-dlg[open]{display:flex;flex-direction:column;animation:gst-dlg-in .4s cubic-bezier(.2,.7,.2,1)}
+.gst-dlg.is-closing{animation:gst-dlg-out .2s ease forwards}
+.gst-dlg::backdrop{background:rgba(10,12,15,.55);backdrop-filter:blur(4px);animation:gst-fade .3s ease}
+.gst-dlg-head{display:flex;align-items:center;gap:14px;padding:20px 22px;border-bottom:1px solid var(--gst-border)}
+.gst-dlg-logo{display:flex;align-items:center;justify-content:center;width:76px;height:48px;flex-shrink:0;background:#fff;border:1px solid var(--gst-border);border-radius:12px;padding:6px 8px}
+.gst-dlg-logo img{max-width:100%;max-height:100%;object-fit:contain}
+.gst-dlg-eyebrow{display:block;font-size:11.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gst-accent)}
+.gst-dlg h3{margin:2px 0 0;font-family:'Plus Jakarta Sans',sans-serif;font-size:21px;font-weight:800;line-height:1.2;color:var(--gst-text)}
+.gst-dlg-x{margin-left:auto;display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex-shrink:0;border-radius:12px;border:1px solid var(--gst-border);background:var(--gst-surface);color:var(--gst-text);cursor:pointer}
+.gst-dlg-x:hover{border-color:var(--gst-accent);color:var(--gst-accent)}
+.gst-dlg-body{display:flex;flex-direction:column;gap:16px;padding:20px 22px;overflow-y:auto}
+.gst-dlg-filters{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.gst-dlg-filters label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gst-muted)}
+.gst-dlg select{appearance:none;-webkit-appearance:none;width:100%;height:46px;padding:0 38px 0 14px;border-radius:12px;border:1.5px solid var(--gst-border);background:var(--gst-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23c4762c' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center;color:var(--gst-text);font:600 15px Inter,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
+.gst-dlg select:focus-visible{outline:2px solid var(--gst-accent);outline-offset:2px}
+.gst-dlg-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13.5px;color:var(--gst-muted)}
+.gst-dlg-meta b{color:var(--gst-text)}
+.gst-pill{display:inline-flex;align-items:center;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--gst-accent-soft);color:var(--gst-accent)}
+.gst-pill.warn{background:rgba(217,119,6,.14);color:#b45309}
+.gst-ptable{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--gst-border);border-radius:14px;overflow:hidden;font-size:15px}
+.gst-ptable th{text-align:left;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--gst-muted);background:var(--gst-alt);padding:11px 14px}
+.gst-ptable td{padding:12px 14px;border-top:1px solid var(--gst-border)}
+.gst-ptable td:first-child{font-weight:700}
+.gst-ptable td:last-child,.gst-ptable th:last-child{text-align:right}
+.gst-ptable td:last-child{font-family:'Plus Jakarta Sans',sans-serif;font-weight:800;font-variant-numeric:tabular-nums}
+.gst-ptable td small{font-family:Inter,sans-serif;font-weight:500;color:var(--gst-muted);font-size:12.5px}
+.gst-ptable tbody tr{animation:gst-up .45s cubic-bezier(.2,.7,.2,1) both}
+.gst-ptable tbody tr:hover td{background:var(--gst-accent-soft)}
+.gst-ptable-cap{font-size:12.5px;font-weight:600;color:var(--gst-muted);margin-bottom:-6px}
+.gst-ptable-wrap{overflow-x:auto;border-radius:14px}
+.gst-grid th:not(:first-child),.gst-grid td:not(:first-child){text-align:right;font-family:'Plus Jakarta Sans',sans-serif;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.gst-grid th:not(:first-child){font-family:Inter,sans-serif;font-weight:700}
+.gst-dash{color:var(--gst-muted);font-weight:500}
+.gst-pnote{margin:0;display:flex;gap:8px;font-size:13.5px;line-height:1.6;color:var(--gst-muted);background:var(--gst-accent-soft);border-radius:12px;padding:10px 14px}
+.gst-grid td:first-child,.gst-grid th:first-child{white-space:nowrap;position:sticky;left:0;z-index:1;background:var(--gst-surface)}
+.gst-grid th:first-child{background:var(--gst-alt)}
+@media (max-width:576px){
+.gst-ptable th,.gst-ptable td{padding:10px 8px;font-size:13.5px}
+.gst-ptable th{font-size:10.5px;letter-spacing:.03em}
+.gst-dlg-body{padding:16px 16px;gap:14px}
+.gst-dlg-head{padding:16px}
+.gst-dlg-foot{padding:12px 16px 16px;gap:10px}
+.gst-dlg-note{font-size:11.5px}
+.gst-dlg-wa{padding:11px 16px}
+}
+.gst-skel{height:44px;border-radius:10px;background:linear-gradient(90deg,var(--gst-alt) 25%,var(--gst-border) 50%,var(--gst-alt) 75%);background-size:200% 100%;animation:gst-skel 1.2s linear infinite}
+.gst-empty{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:26px 12px;border:1.5px dashed var(--gst-border);border-radius:16px;color:var(--gst-muted);font-size:15px;line-height:1.6}
+.gst-empty b{font-family:'Plus Jakarta Sans',sans-serif;font-size:17px;color:var(--gst-text)}
+.gst-dlg-foot{display:flex;flex-direction:column;gap:14px;padding:16px 22px 20px;border-top:1px solid var(--gst-border);background:var(--gst-alt)}
+.gst-dlg-note{margin:0;font-size:12.5px;line-height:1.6;color:var(--gst-muted)}
+.gst-dlg-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.gst-dlg-src{font-size:13.5px;font-weight:600;color:var(--gst-accent);text-decoration:none}
+.gst-dlg-src:hover{text-decoration:underline}
+.gst-dlg-wa{display:inline-flex;align-items:center;gap:8px;margin-left:auto;padding:12px 18px;border-radius:12px;background:#25d366;color:#fff;font-weight:700;font-size:14.5px;text-decoration:none}
+.gst-dlg-wa:hover{background:#1eb457}
+@media (max-width:576px){
+.gst-dlg{width:100%;max-width:100%;max-height:92vh;margin:auto 0 0;border-radius:22px 22px 0 0;border-bottom:0}
+.gst-dlg-filters{grid-template-columns:1fr}
+.gst-dlg-wa{width:100%;justify-content:center}
+}
+
+@media (prefers-reduced-motion:reduce){
+html{scroll-behavior:auto}
+*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}
+.gst-js .gst-reveal{opacity:1}
+.gst-draw path{stroke-dashoffset:0}
+}
 </style>"""
 
-BODY_HTML = """<script>(function(){var b=document.getElementById('gst-theme-toggle');if(!b)return;var r=document.documentElement;
-function set(t){r.setAttribute('data-theme',t);try{localStorage.setItem('gst-theme',t)}catch(e){}b.setAttribute('aria-pressed',t==='dark')}
+BODY_HTML = """<dialog id="gst-prices" class="gst-dlg" aria-labelledby="gst-p-title">
+<div class="gst-dlg-head"><div class="gst-dlg-logo"><img id="gst-p-logo" alt=""></div>
+<div><span class="gst-dlg-eyebrow">Company TMT rates</span><h3 id="gst-p-title">TMT prices</h3></div>
+<button type="button" class="gst-dlg-x" data-close aria-label="Close prices"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="gst-dlg-body"><div class="gst-dlg-filters" id="gst-p-filters" hidden>
+<label>State<select id="gst-p-state"></select></label><label>City<select id="gst-p-city"></select></label></div>
+<div class="gst-dlg-meta" id="gst-p-meta"></div><div id="gst-p-out" aria-live="polite"></div></div>
+<div class="gst-dlg-foot"><p class="gst-dlg-note">Indicative rates as published by the company for the month shown. The final price depends on quantity, size mix and delivery. Ask us for today's rate before ordering.</p>
+<div class="gst-dlg-actions"><a id="gst-p-src" class="gst-dlg-src" target="_blank" rel="noopener" hidden>View on brand website ↗</a>
+<a id="gst-p-wa" class="gst-dlg-wa" target="_blank" rel="noopener" href="#">__WA_SVG__Get a quote on WhatsApp</a></div></div>
+</dialog>
+<script>(function(){var d=document,r=d.documentElement;
+/* theme toggle */
+var b=d.getElementById('gst-theme-toggle');
+if(b){var set=function(t){r.setAttribute('data-theme',t);try{localStorage.setItem('gst-theme',t)}catch(e){}b.setAttribute('aria-pressed',t==='dark')};
 b.addEventListener('click',function(){set(r.getAttribute('data-theme')==='dark'?'light':'dark')});
-b.setAttribute('aria-pressed',r.getAttribute('data-theme')==='dark');})();</script>"""
+b.setAttribute('aria-pressed',r.getAttribute('data-theme')==='dark')}
+/* scroll progress, navbar shadow, back-to-top */
+var pb=d.createElement('div');pb.id='gst-progress';d.body.appendChild(pb);
+var nav=d.querySelector('.gst-nav'),up=d.getElementById('gst-totop'),tick=false;
+function onScroll(){var y=window.scrollY,h=r.scrollHeight-window.innerHeight;pb.style.transform='scaleX('+(h>0?Math.min(y/h,1):0)+')';
+if(nav)nav.classList.toggle('is-scrolled',y>8);if(up)up.classList.toggle('is-shown',y>700);tick=false}
+window.addEventListener('scroll',function(){if(!tick){tick=true;requestAnimationFrame(onScroll)}},{passive:true});onScroll();
+/* scroll reveal with sibling stagger */
+var els=[].slice.call(d.querySelectorAll('.gst-reveal'));
+els.forEach(function(el){var sibs=[].filter.call(el.parentNode.children,function(c){return c.classList.contains('gst-reveal')});
+el.style.setProperty('--rd',(Math.min(sibs.indexOf(el),6)*0.09)+'s')});
+if('IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('is-in');io.unobserve(e.target)}})},{threshold:0.12,rootMargin:'0px 0px -40px 0px'});
+els.forEach(function(el){io.observe(el)});
+/* active nav link */
+var links=[].slice.call(d.querySelectorAll('.gst-navlink')),map={};
+links.forEach(function(a){map[a.getAttribute('href').slice(1)]=a});
+var spy=new IntersectionObserver(function(es){es.forEach(function(e){var a=map[e.target.id];if(!a)return;
+if(e.isIntersecting){links.forEach(function(l){l.classList.remove('is-active')});a.classList.add('is-active')}else a.classList.remove('is-active')})},{rootMargin:'-45% 0px -50% 0px'});
+Object.keys(map).forEach(function(id){var s=d.getElementById(id);if(s)spy.observe(s)})}
+else els.forEach(function(el){el.classList.add('is-in')});
+/* mobile menu */
+var mb=d.getElementById('gst-menu-btn'),mm=d.getElementById('gst-menu');
+if(mb&&mm){var setM=function(o){mm.classList.toggle('is-open',o);mb.setAttribute('aria-expanded',o?'true':'false');mb.setAttribute('aria-label',o?'Close menu':'Open menu')};
+mb.addEventListener('click',function(e){e.stopPropagation();setM(mb.getAttribute('aria-expanded')!=='true')});
+mm.addEventListener('click',function(e){if(e.target.closest('a'))setM(false)});
+d.addEventListener('click',function(e){if(!mm.contains(e.target))setM(false)});
+d.addEventListener('keydown',function(e){if(e.key==='Escape')setM(false)});
+window.addEventListener('resize',function(){if(window.innerWidth>1023)setM(false)})}
+/* TMT price popup */
+var dlg=d.getElementById('gst-prices');
+if(dlg&&dlg.showModal){
+var $=function(id){return d.getElementById(id)},stSel=$('gst-p-state'),ctSel=$('gst-p-city'),out=$('gst-p-out'),meta=$('gst-p-meta'),src=$('gst-p-src'),wa=$('gst-p-wa'),filters=$('gst-p-filters');
+var cache={},rows=[],brand='',pick={state:'Rajasthan',city:'Jaipur'},opener=null;
+var esc=function(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var uniq=function(a){return a.filter(function(v,i){return v&&a.indexOf(v)===i}).sort()};
+var inr=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0});
+var monthName=function(iso){return new Date(iso+'T00:00:00').toLocaleDateString('en-IN',{month:'long',year:'numeric'})};
+var dayName=function(dt){return new Date(String(dt).slice(0,10)+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})};
+var sizeNum=function(s){return parseFloat(s)||0};
+var tmt=function(b){return /TMT$/i.test(b)?b:b+' TMT'};
+function load(b){if(cache[b])return cache[b];
+var f=['brand','state','city','month','size','grade','price','unit','tax','note','source_url','modified'];
+var url='/api/resource/TMT%20Price?fields='+encodeURIComponent(JSON.stringify(f))+'&filters='+encodeURIComponent(JSON.stringify([['brand','=',b]]))+'&order_by='+encodeURIComponent('month desc')+'&limit_page_length=0';
+return cache[b]=fetch(url,{headers:{Accept:'application/json'},credentials:'same-origin'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(j){return j.data||[]}).catch(function(e){delete cache[b];throw e})}
+function waLink(city){var m='Hello Ganpati Steel Traders, I need a quote for '+tmt(brand)+' bars'+(city?' in '+city:'')+'.';wa.href='https://wa.me/91__WA_PHONE__?text='+encodeURIComponent(m)}
+function fill(sel,opts,want){sel.innerHTML=opts.map(function(o){return '<option>'+esc(o)+'</option>'}).join('');sel.value=opts.indexOf(want)>-1?want:opts[0]}
+function empty(title,text){filters.hidden=true;meta.innerHTML='';src.hidden=true;out.innerHTML='<div class="gst-empty"><b>'+title+'</b>'+text+'</div>';waLink('')}
+function render(){
+var st=stSel.value,ct=ctSel.value;pick={state:st,city:ct};
+var here=rows.filter(function(x){return x.state===st&&x.city===ct});
+var latest=here.reduce(function(m,x){return x.month>m?x.month:m},'');
+var list=here.filter(function(x){return x.month===latest}).sort(function(a,b){return sizeNum(a.size)-sizeNum(b.size)||String(a.grade).localeCompare(String(b.grade))});
+waLink(ct);
+if(!list.length){meta.innerHTML='';src.hidden=true;out.innerHTML='<div class="gst-empty"><b>No rate published for '+esc(ct)+'</b>Call or WhatsApp us and we will tell you today\\'s price.</div>';return}
+var now=new Date(),cur=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+var upd=list.reduce(function(m,x){return x.modified>m?x.modified:m},'');
+var taxes=uniq(list.map(function(x){return x.tax})),units=uniq(list.map(function(x){return x.unit||'per tonne'}));
+meta.innerHTML='<span>Effective from <b>'+esc(dayName(latest))+'</b></span>'+(latest.slice(0,7)<cur?'<span class="gst-pill warn">Latest published</span>':'<span class="gst-pill">This month</span>')
++(taxes.length===1?'<span class="gst-pill">'+esc(taxes[0])+'</span>':'')+'<span>· Checked '+esc(dayName(upd))+'</span>';
+var grades=uniq(list.map(function(x){return x.grade}));
+grades.sort(function(a,b){return (parseFloat(a.replace(/[^\\d.]/g,''))||0)-(parseFloat(b.replace(/[^\\d.]/g,''))||0)||a.length-b.length});
+if(units.length===1&&grades.length>1){
+var sizes=uniq(list.map(function(x){return x.size})).sort(function(a,b){return sizeNum(a)-sizeNum(b)});
+var cell=function(sz,g){var h=list.filter(function(x){return x.size===sz&&x.grade===g})[0];return h?inr.format(h.price):'<span class="gst-dash">–</span>'};
+out.innerHTML='<div class="gst-ptable-cap">Price in ₹ '+esc(units[0])+'</div><div class="gst-ptable-wrap"><table class="gst-ptable gst-grid"><thead><tr><th>Size</th>'+grades.map(function(g){return '<th>'+esc(g)+'</th>'}).join('')+'</tr></thead><tbody>'
++sizes.map(function(sz,i){return '<tr style="animation-delay:'+(i*0.04)+'s"><td>'+esc(sz)+'</td>'+grades.map(function(g){return '<td>'+cell(sz,g)+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>';
+}else{
+var showGrade=list.some(function(x){return x.grade});
+out.innerHTML='<table class="gst-ptable"><thead><tr><th>Size</th>'+(showGrade?'<th>Grade</th>':'')+'<th>Price</th></tr></thead><tbody>'
++list.map(function(x,i){return '<tr style="animation-delay:'+(i*0.04)+'s"><td>'+esc(x.size)+'</td>'+(showGrade?'<td>'+esc(x.grade||'–')+'</td>':'')
++'<td>'+inr.format(x.price)+' <small>'+esc(x.unit||'per tonne')+(taxes.length>1&&x.tax?', '+esc(x.tax):'')+'</small></td></tr>'}).join('')+'</tbody></table>';}
+var s=list.map(function(x){return x.source_url}).filter(Boolean)[0];
+src.hidden=!s;if(s)src.href=s}
+function cities(){fill(ctSel,uniq(rows.filter(function(x){return x.state===stSel.value}).map(function(x){return x.city})),pick.city)}
+stSel.addEventListener('change',function(){cities();render()});ctSel.addEventListener('change',render);
+function open(b,logo,from){brand=b;opener=from;$('gst-p-title').textContent=tmt(b)+' prices';var im=$('gst-p-logo');im.src=logo;im.alt=b+' logo';
+filters.hidden=true;meta.innerHTML='';src.hidden=true;waLink('');out.innerHTML='<div class="gst-skel"></div><div class="gst-skel" style="margin-top:8px"></div><div class="gst-skel" style="margin-top:8px"></div>';
+dlg.classList.remove('is-closing');if(!dlg.open)dlg.showModal();
+load(b).then(function(data){if(brand!==b)return;rows=data;
+if(!rows.length)return empty('Prices not added yet','This month\\'s '+esc(b)+' rates will appear here soon. Call or WhatsApp us for today\\'s price.');
+filters.hidden=false;var states=uniq(rows.map(function(x){return x.state}));fill(stSel,states,pick.state);cities();render()})
+.catch(function(){if(brand===b)empty('Could not load prices','Please check your connection and try again, or WhatsApp us for today\\'s rate.')})}
+function close(){if(!dlg.open||dlg.classList.contains('is-closing'))return;dlg.classList.add('is-closing');
+var done=function(){dlg.classList.remove('is-closing');dlg.close();if(opener)opener.focus()};
+if(matchMedia('(prefers-reduced-motion: reduce)').matches)done();else setTimeout(done,190)}
+d.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('.gst-priced');if(!t)return;var bt=t.querySelector('[data-brand]');if(bt)open(bt.getAttribute('data-brand'),bt.getAttribute('data-logo'),bt)});
+dlg.addEventListener('cancel',function(e){e.preventDefault();close()});
+dlg.addEventListener('click',function(e){if(e.target===dlg||e.target.closest('[data-close]'))close()});
+}
+/* card spotlight follows the pointer */
+d.addEventListener('pointermove',function(e){var c=e.target.closest&&e.target.closest('.gst-spot');if(!c)return;var q=c.getBoundingClientRect();
+c.style.setProperty('--mx',(e.clientX-q.left)+'px');c.style.setProperty('--my',(e.clientY-q.top)+'px')},{passive:true});
+})();</script>"""
 
 
 # ---------------------------------------------------------------- persist
@@ -1340,8 +1871,67 @@ def bind_tokens(text, mapping):
 	return re.sub(r"--(gst-[a-z-]+)", lambda m: "--" + mapping.get(m.group(1), m.group(1)), text)
 
 
+PRICE_DOCTYPE = "TMT Price"
+
+
+def ensure_price_doctype():
+	"""Custom DocType holding company TMT rates (one row per brand / city / size / grade / effective date).
+	Filled automatically by gst_prices.py; staff can also edit it at /app/tmt-price or upload Excel via
+	Data Import. Guests may only read it (the price popup). Re-running keeps the definition in sync."""
+	f = lambda fieldname, label, fieldtype, **kw: {"fieldname": fieldname, "label": label, "fieldtype": fieldtype, **kw}
+	fields = [
+		f("brand", "Brand", "Select", options="\n".join(TMT_BRANDS), reqd=1, in_list_view=1, in_standard_filter=1),
+		f("month", "Effective from", "Date", reqd=1, in_list_view=1, in_standard_filter=1, description="Date the brand's rate takes effect. The website shows the newest date for each city."),
+		f("source_url", "Source (brand web page)", "Data", options="URL", length=1000),
+		f("col_loc", None, "Column Break"),
+		f("state", "State", "Data", reqd=1, in_list_view=1, in_standard_filter=1),
+		f("city", "City", "Data", reqd=1, in_list_view=1, in_standard_filter=1),
+		f("sec_rate", "Rate", "Section Break"),
+		f("size", "Bar size", "Select", options="6 mm\n8 mm\n10 mm\n12 mm\n16 mm\n20 mm\n25 mm\n28 mm\n32 mm\n36 mm\n40 mm", reqd=1, in_list_view=1),
+		f("grade", "Grade", "Select", options="\nFe 500\nFe 500D\nFe 550\nFe 550D\nFe 550D-CRS\nFe 600", in_list_view=1),
+		f("col_price", None, "Column Break"),
+		f("price", "Price (₹)", "Currency", reqd=1, in_list_view=1, non_negative=1),
+		f("unit", "Unit", "Select", options="per tonne\nper kg\nper piece (12 m)\nper bundle", default="per tonne"),
+		f("tax", "Tax", "Select", options="\nIncl. GST\nExcl. GST"),
+		f("note", "Note shown to visitors", "Small Text"),
+	]
+	full = {"read": 1, "write": 1, "create": 1, "delete": 1, "import": 1, "export": 1, "report": 1, "print": 1, "email": 1, "share": 1}
+	if frappe.db.exists("DocType", PRICE_DOCTYPE):
+		doc = frappe.get_doc("DocType", PRICE_DOCTYPE)
+		existing = {d.fieldname: d for d in doc.fields}
+		for i, spec in enumerate(fields, 1):
+			d = existing.get(spec["fieldname"]) or doc.append("fields", {})
+			d.update({**spec, "idx": i})
+		doc.fields.sort(key=lambda d: d.idx)
+		doc.save(ignore_permissions=True)
+		return
+	frappe.get_doc(
+		{
+			"doctype": "DocType",
+			"name": PRICE_DOCTYPE,
+			"module": "Website",
+			"custom": 1,
+			"autoname": "hash",
+			"allow_import": 1,
+			"track_changes": 1,
+			"sort_field": "month",
+			"sort_order": "DESC",
+			"title_field": "brand",
+			"search_fields": "brand,state,city,size",
+			"description": "Company TMT rates shown on the website when a visitor taps a brand.",
+			"fields": fields,
+			"permissions": [
+				{"role": "System Manager", **full},
+				{"role": "Website Manager", **full},
+				{"role": "Guest", "read": 1},
+			],
+		}
+	).insert(ignore_permissions=True)
+
+
 def run():
 	upload_assets()
+	ensure_price_doctype()
 	mapping = upsert_tokens()
 	blocks = bind_tokens(frappe.as_json(build_blocks(), indent=None), mapping)
 	name = frappe.db.get_value("Builder Page", {"route": ROUTE})
@@ -1352,11 +1942,11 @@ def run():
 			"route": ROUTE,
 			"blocks": blocks,
 			"draft_blocks": None,
-			"meta_description": "Ganpati Steel Traders, Mansarovar Jaipur: authorised dealer of Jindal Panther, Tata Tiscon, JSW, Rathi, "
-			"Bandhan TMX TMT bars and JK Super, UltraTech, Ambuja cement. Call 8385021308.",
+			"meta_description": "Ganpati Steel Traders, Mansarovar Jaipur: authorised dealer of Jindal Panther, Tata Tiscon, JSW, Rathi "
+			"TMT bars and JK Super, UltraTech, Ambuja cement. Call 8385021308.",
 			"favicon": "/files/gst-logo-mark.svg",
 			"head_html": bind_tokens(HEAD_HTML, mapping),
-			"body_html": BODY_HTML,
+			"body_html": BODY_HTML.replace("__WA_PHONE__", PHONE_1[1]).replace("__WA_SVG__", WA_SVG),
 		}
 	)
 	doc.save(ignore_permissions=True) if name else doc.insert(ignore_permissions=True)
